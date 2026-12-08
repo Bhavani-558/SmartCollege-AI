@@ -126,12 +126,22 @@ describe("SmartCollege AI Admin Dashboard Frontend", () => {
   });
 
   it("redirects unauthenticated users attempting to access /admin to /admin/login", async () => {
+    const getMeSpy = vi
+      .spyOn(adminService, "getMe")
+      .mockRejectedValue(
+        new ApiServiceError("Authentication required. No token provided.", 401, "UNAUTHORIZED")
+      );
+
     renderAdminApp("/admin");
 
     await waitFor(() => {
+      expect(getMeSpy).toHaveBeenCalledTimes(1);
       expect(screen.getByText("Administrator Sign In")).toBeInTheDocument();
     });
     expect(screen.getByText(/access the smartcollege ai institutional console/i)).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Authentication required\. No token provided\./i)
+    ).not.toBeInTheDocument();
   });
 
   it("handles failed login attempts with appropriate error message", async () => {

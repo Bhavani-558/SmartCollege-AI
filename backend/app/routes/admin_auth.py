@@ -34,6 +34,12 @@ router = APIRouter(prefix="/api/admin/auth", tags=["Admin Authentication"])
 _bearer = HTTPBearer(auto_error=False)
 
 
+def _cookie_security_flags() -> tuple[bool, str]:
+    """Return (secure, samesite) cookie flags compatible with cross-origin HTTPS production."""
+    is_production = os.getenv("PRODUCTION", "").strip().lower() == "true"
+    return is_production, ("none" if is_production else "lax")
+
+
 @router.post(
     "/login",
     response_model=AdminLoginResponse,
@@ -51,7 +57,7 @@ def admin_login(
     settings: Settings = Depends(get_settings),
 ) -> AdminLoginResponse:
     # Rate limiting ... (same as before up to token creation)
-    ip = request.client.host
+    ip = request.client.host if request.client else "unknown"
     now = time.time()
     attempts = _login_attempts.get(ip, [])
     attempts = [t for t in attempts if now - t < 60]
@@ -76,12 +82,12 @@ def admin_login(
         expires_delta_minutes=settings.admin_token_expiry_minutes,
     )
 
-    same_site = "strict" if os.getenv("PRODUCTION") == "true" else "lax"
+    secure_cookie, same_site = _cookie_security_flags()
     response.set_cookie(
         key="access_token",
         value=token,
         httponly=True,
-        secure=bool(os.getenv("PRODUCTION")),
+        secure=secure_cookie,
         samesite=same_site,
         max_age=expires_in,
     )
@@ -90,7 +96,7 @@ def admin_login(
         key="XSRF-TOKEN",
         value=csrf_token,
         httponly=False,
-        secure=bool(os.getenv("PRODUCTION")),
+        secure=secure_cookie,
         samesite=same_site,
         max_age=expires_in,
     )
@@ -113,21 +119,34 @@ def admin_login(
     description="Revokes the active JWT access token on the server so it cannot be reused.",
 )
 def admin_logout(
+    request: Request,
     response: Response,
     current_admin: AdminUserResponse = Depends(get_current_admin),
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
     settings: Settings = Depends(get_settings),
 ) -> AdminLogoutResponse:
     """Revoke the current authentication token and clear auth cookies."""
-    if credentials:
+    token_to_revoke = credentials.credentials if credentials else request.cookies.get("access_token")
+    if token_to_revoke:
         revoke_token(
-            token=credentials.credentials,
+            token=token_to_revoke,
             secret_key=settings.admin_jwt_secret,
             algorithm=settings.admin_jwt_algorithm,
         )
-    # Clear cookies set during login
-    response.delete_cookie(key="access_token")
-    response.delete_cookie(key="XSRF-TOKEN")
+    # Clear cookies set during login with matching security attributes
+    secure_cookie, same_site = _cookie_security_flags()
+    response.delete_cookie(
+        key="access_token",
+        httponly=True,
+        secure=secure_cookie,
+        samesite=same_site,
+    )
+    response.delete_cookie(
+        key="XSRF-TOKEN",
+        httponly=False,
+        secure=secure_cookie,
+        samesite=same_site,
+    )
     return AdminLogoutResponse(
         message="Successfully logged out.",
         success=True,

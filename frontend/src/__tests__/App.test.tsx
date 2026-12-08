@@ -3,7 +3,9 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ThemeProvider } from "@mui/material";
 import { AppRoutes } from "../App";
+import { AdminAuthProvider } from "../contexts/AdminAuthContext";
 import { CollegeProvider } from "../contexts/CollegeContext";
+import { adminService } from "../services/adminService";
 import { ApiServiceError } from "../services/api";
 import { chatService } from "../services/chatService";
 import { collegeService } from "../services/collegeService";
@@ -781,4 +783,50 @@ describe("Multi-College Chatbot Frontend", () => {
     },
     30000,
   );
+
+  it("does not trigger /api/admin/auth/me or show admin auth errors on public / and /chat routes", async () => {
+    const getMeSpy = vi
+      .spyOn(adminService, "getMe")
+      .mockRejectedValue(
+        new ApiServiceError("Authentication required. No token provided.", 401, "UNAUTHORIZED"),
+      );
+
+    const { unmount } = render(
+      <ThemeProvider theme={theme}>
+        <AdminAuthProvider>
+          <CollegeProvider>
+            <MemoryRouter initialEntries={["/"]}>
+              <AppRoutes />
+            </MemoryRouter>
+          </CollegeProvider>
+        </AdminAuthProvider>
+      </ThemeProvider>,
+    );
+
+    expect(await screen.findByText("SRM University-AP")).toBeInTheDocument();
+    expect(getMeSpy).not.toHaveBeenCalled();
+    expect(
+      screen.queryByText(/Authentication required\. No token provided\./i),
+    ).not.toBeInTheDocument();
+
+    unmount();
+
+    render(
+      <ThemeProvider theme={theme}>
+        <AdminAuthProvider>
+          <CollegeProvider>
+            <MemoryRouter initialEntries={["/chat"]}>
+              <AppRoutes />
+            </MemoryRouter>
+          </CollegeProvider>
+        </AdminAuthProvider>
+      </ThemeProvider>,
+    );
+
+    await waitForChatReady();
+    expect(getMeSpy).not.toHaveBeenCalled();
+    expect(
+      screen.queryByText(/Authentication required\. No token provided\./i),
+    ).not.toBeInTheDocument();
+  });
 });

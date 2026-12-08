@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from backend.app.services.postgres_repository import PostgresDataStore
@@ -80,7 +81,7 @@ def test_health_and_root_endpoints(client: ASGITestClient) -> None:
     assert payload["postgres_prepared"] is True
     assert payload["intent_classifier_loaded"] is True
     assert payload["num_intents"] == 30
-    assert payload["total_colleges"] == 5
+    assert payload["total_colleges"] == 15
 
     openapi_resp = client.get("/openapi.json")
     assert openapi_resp.status_code == 200
@@ -94,14 +95,14 @@ def test_health_and_root_endpoints(client: ASGITestClient) -> None:
 
 
 def test_list_colleges_and_profile_counts(client: ASGITestClient) -> None:
-    """College listing includes all 5 verified AP colleges with location, logo, and FAQ counts."""
+    """College listing includes all 15 verified AP colleges with location, logo, and FAQ counts."""
     response = client.get("/api/colleges")
     assert response.status_code == 200
     data = response.json()
-    assert data["total_colleges"] == 5
+    assert data["total_colleges"] == 15
 
     by_id = {item["college_id"]: item for item in data["colleges"]}
-    assert set(by_id.keys()) == set(EXPECTED_COLLEGES.keys())
+    assert set(EXPECTED_COLLEGES.keys()).issubset(set(by_id.keys()))
 
     for cid, expected in EXPECTED_COLLEGES.items():
         row = by_id[cid]
@@ -201,7 +202,16 @@ def test_scoped_college_faqs_endpoint(client: ASGITestClient) -> None:
 
 
 def test_prepared_sql_repository_sync_and_isolation(tmp_path: Path, test_settings) -> None:
-    """Prepared SQLAlchemy repository syncs 5 colleges / 150 FAQs and preserves metadata & isolation."""
+    """Prepared SQLAlchemy repository syncs configured colleges and FAQs and preserves metadata & isolation."""
+    with test_settings.colleges_path.open("r", encoding="utf-8") as handle:
+        expected_colleges = json.load(handle).get("colleges", [])
+    with test_settings.college_faq_path.open("r", encoding="utf-8") as handle:
+        expected_faqs = json.load(handle).get("faqs", [])
+    expected_cids = {str(c["college_id"]).strip() for c in expected_colleges}
+    expected_faq_count = sum(
+        1 for f in expected_faqs if str(f["college_id"]).strip() in expected_cids
+    )
+
     db_file = tmp_path / "prepared_chatbot.db"
     repo = PostgresDataStore(
         database_url=f"sqlite:///{db_file.as_posix()}",
@@ -211,7 +221,10 @@ def test_prepared_sql_repository_sync_and_isolation(tmp_path: Path, test_setting
         colleges_path=test_settings.colleges_path,
         college_faq_path=test_settings.college_faq_path,
     )
-    assert sync_stats == {"colleges_synced": 5, "faqs_synced": 150}
+    assert sync_stats == {
+        "colleges_synced": len(expected_colleges),
+        "faqs_synced": expected_faq_count,
+    }
 
     for cid, expected in EXPECTED_COLLEGES.items():
         summary = repo.get_college_summary(cid)
@@ -236,3 +249,55 @@ def test_prepared_sql_repository_sync_and_isolation(tmp_path: Path, test_setting
     assert other_c3_syl == []
     assert len(pend_c3_syl) >= 1
     assert all(item["college_id"] == "college_003" for item in pend_c3_syl)
+
+
+def test_sql_repository_contact_alias_and_exact_category_listing(
+    tmp_path: Path, test_settings
+) -> None:
+    """SQLAlchemy repository matches JSON contact alias/ranking while keeping FAQ listing category-exact."""
+    db_file = tmp_path / "contact_alias_chatbot.db"
+    repo = PostgresDataStore(
+        database_url=f"sqlite:///{db_file.as_posix()}",
+        intents_path=test_settings.intents_path,
+    )
+    repo.sync_from_json_data(
+        colleges_path=test_settings.colleges_path,
+        college_faq_path=test_settings.college_faq_path,
+    )
+
+    # Exact category listing remains strictly contact_info only
+    exact_c11 = repo.get_college_faqs(college_id="college_011", category="contact_info")
+    assert len(exact_c11) == 2
+    assert all(item["category"] == "contact_info" for item in exact_c11)
+
+    # contact_info lookup resolves website/domain while preserving phone priority
+    best_site, other_site, _ = repo.lookup_category_faqs(
+        college_id="college_011",
+        category="contact_info",
+        question="What is the official website of MVR College?",
+    )
+    assert best_site is not None
+    assert best_site["college_id"] == "college_011"
+    assert best_site["question"] == "MVRCOE domain?"
+    assert all(item["college_id"] == "college_011" for item in other_site)
+
+    best_phone, _, _ = repo.lookup_category_faqs(
+        college_id="college_011",
+        category="contact_info",
+        question="What is the campus phone number?",
+    )
+    assert best_phone is not None
+    assert best_phone["question"] == "Campus phone numbers?"
+
+    # college_001 website lookup prioritizes official websites and excludes academic schools
+    best_c1, other_c1, _ = repo.lookup_category_faqs(
+        college_id="college_001",
+        category="contact_info",
+        question="What is the official website of NRI University?",
+    )
+    assert best_c1 is not None
+    assert best_c1["question"] == "What are the official websites of NRI University?"
+    assert all(
+        item["question"] != "Which academic schools are part of NRI University?"
+        for item in [best_c1, *other_c1]
+    )

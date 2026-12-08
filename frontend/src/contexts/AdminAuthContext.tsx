@@ -3,10 +3,10 @@ import React, {
   createContext,
   useCallback,
   useContext,
-  useEffect,
+  useRef,
   useState,
 } from "react";
-import { adminService } from "../services/adminService";
+import { adminService, removeStoredAdminToken } from "../services/adminService";
 import type { AdminUser } from "../types/admin";
 
 interface AdminAuthContextType {
@@ -14,6 +14,7 @@ interface AdminAuthContextType {
   token: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  sessionChecked: boolean;
   authError: string | null;
   login: (credentials: { username: string; password: string }) => Promise<void>;
   logout: () => Promise<void>;
@@ -30,28 +31,41 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const [token, setToken] = useState<string | null>(null);
   const [adminUser, setAdminUser] = useState<AdminUser | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [sessionChecked, setSessionChecked] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const sessionCheckPromiseRef = useRef<Promise<boolean> | null>(null);
 
   const checkSession = useCallback(async (): Promise<boolean> => {
-    try {
-      const user = await adminService.getMe();
-
-      setToken("cookie-session");
-      setAdminUser(user);
-      return true;
-    } catch {
-      setToken(null);
-      setAdminUser(null);
-      return false;
-    } finally {
-      setIsLoading(false);
+    if (sessionCheckPromiseRef.current) {
+      return sessionCheckPromiseRef.current;
     }
-  }, []);
 
-  useEffect(() => {
-    void checkSession();
-  }, [checkSession]);
+    const requestPromise = (async () => {
+      setIsLoading(true);
+      try {
+        // Verify the session using the HttpOnly authentication cookie.
+        const user = await adminService.getMe();
+
+        setToken("cookie-session");
+        setAdminUser(user);
+        return true;
+      } catch {
+        // Clear persisted token when session verification fails
+        removeStoredAdminToken();
+        setToken(null);
+        setAdminUser(null);
+        return false;
+      } finally {
+        setSessionChecked(true);
+        setIsLoading(false);
+        sessionCheckPromiseRef.current = null;
+      }
+    })();
+
+    sessionCheckPromiseRef.current = requestPromise;
+    return requestPromise;
+  }, []);
 
   const login = async (
     credentials: { username: string; password: string }
@@ -67,9 +81,11 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
       setToken("cookie-session");
       setAdminUser(user);
+      setSessionChecked(true);
     } catch (err: unknown) {
       setToken(null);
       setAdminUser(null);
+      setSessionChecked(true);
 
       const errorMsg =
         err instanceof Error
@@ -89,9 +105,12 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({
     try {
       await adminService.logout();
     } finally {
+      // Ensure persisted token is cleared on logout
+      removeStoredAdminToken();
       setToken(null);
       setAdminUser(null);
       setAuthError(null);
+      setSessionChecked(true);
       setIsLoading(false);
     }
   };
@@ -105,6 +124,7 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({
         token,
         isAuthenticated: !!token && !!adminUser,
         isLoading,
+        sessionChecked,
         authError,
         login,
         logout,

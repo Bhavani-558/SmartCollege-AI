@@ -28,7 +28,7 @@ class CollegeSummary(BaseModel):
     profile_status: str
     verified_faq_count: int
     pending_faq_count: int
-    last_verified: str
+    last_verified: str = "PENDING_VERIFICATION"
 
 
 class CollegeListResponse(BaseModel):
@@ -87,8 +87,9 @@ class FAQItem(BaseModel):
     question: str
     answer: str
     source: str
-    last_verified: str
+    last_verified: str= "PENDING_VERIFICATION"
     verification_status: Literal["VERIFIED", "PENDING_VERIFICATION"]
+
 
 
 class CollegeFAQListResponse(BaseModel):

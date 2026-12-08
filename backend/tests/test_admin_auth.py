@@ -36,6 +36,16 @@ def _reset_revocations():
     clear_revoked_tokens()
 
 
+# ---------------------------------------------------------------------------
+# Helper fixture to clear auth cookies before and after each test
+# ---------------------------------------------------------------------------
+@pytest.fixture(autouse=True)
+def _clear_auth_cookies(client: ASGITestClient):
+    client._async_client.cookies.clear()
+    yield
+    client._async_client.cookies.clear()
+
+
 def test_password_hashing_and_verification() -> None:
     """PBKDF2 salted password hashing generates distinct hashes and correctly verifies passwords."""
     raw_password = "SuperSecretPassword123!"
@@ -190,25 +200,16 @@ def test_persistent_token_revocation_survives_restart(tmp_path: Path) -> None:
     # Token must STILL be revoked in the restarted store
     assert store2.is_revoked(token, jti) is True
 
-
 def test_revocation_store_prunes_expired_tokens(tmp_path: Path) -> None:
     """Persistent revocation store automatically prunes expired records on load."""
     revocation_file = tmp_path / "prune_test.json"
     now_ts = int(datetime.now(timezone.utc).timestamp())
 
     # Pre-populate with one expired token and one active token
-    initial_data = {
-        "revoked_tokens": {
-            "expired_hash_123": {
-                "revoked_at": "2026-11-13T10:00:00Z",
-                "exp": now_ts - 3600,  # 1 hour ago
-            },
-            "active_hash_456": {
-                "revoked_at": "2026-11-13T12:00:00Z",
-                "exp": now_ts + 3600,  # 1 hour in future
-            },
-        }
-    }
+    initial_data = {"revoked_tokens": {
+        "expired_hash_123": {"revoked_at": "2026-11-13T10:00:00Z", "exp": now_ts - 3600},
+        "active_hash_456": {"revoked_at": "2026-11-13T12:00:00Z", "exp": now_ts + 3600},
+    }}
     revocation_file.write_text(json.dumps(initial_data), encoding="utf-8")
 
     # Load store
@@ -246,26 +247,22 @@ def test_authenticate_admin_with_plain_and_hashed_passwords() -> None:
     assert authenticate_admin("hashadmin", "HashSecurePassword2026!", hashed_settings) is True
     assert authenticate_admin("hashadmin", "WrongPassword", hashed_settings) is False
 
-
 def test_admin_login_success(client: ASGITestClient, test_settings: Settings) -> None:
-    """Valid credentials return a signed bearer token and user metadata."""
+    """Valid credentials return a cookie with JWT and user metadata without exposing the token in JSON."""
     response = client.post(
         "/api/admin/auth/login",
-        json={
-            "username": test_settings.admin_username,
-            "password": test_settings.admin_password,
-        },
+        json={"username": test_settings.admin_username, "password": test_settings.admin_password},
     )
     assert response.status_code == 200
+    # Token should be set as HttpOnly cookie
+    assert "access_token" in response.cookies
     data = response.json()
-    assert "access_token" in data
     assert data["token_type"] == "bearer"
     assert data["username"] == test_settings.admin_username
     assert data["expires_in"] > 0
     # Credentials must NOT be returned in payload
     assert "password" not in data
     assert "secret" not in data
-
 
 def test_admin_login_invalid_credentials(client: ASGITestClient, test_settings: Settings) -> None:
     """Invalid username or password returns HTTP 401 with structured UNAUTHORIZED error."""
@@ -285,7 +282,6 @@ def test_admin_login_invalid_credentials(client: ASGITestClient, test_settings: 
     assert bad_user.status_code == 401
     assert bad_user.json()["error_code"] == "UNAUTHORIZED"
 
-
 def test_admin_me_protected_route(client: ASGITestClient, test_settings: Settings) -> None:
     """Protected /api/admin/auth/me requires valid Bearer token."""
     # 1. Missing Authorization header -> 401
@@ -304,13 +300,11 @@ def test_admin_me_protected_route(client: ASGITestClient, test_settings: Setting
     # 3. Valid login -> Bearer token -> 200
     login_resp = client.post(
         "/api/admin/auth/login",
-        json={
-            "username": test_settings.admin_username,
-            "password": test_settings.admin_password,
-        },
+        json={"username": test_settings.admin_username, "password": test_settings.admin_password},
     )
     assert login_resp.status_code == 200
-    token = login_resp.json()["access_token"]
+    token = login_resp.cookies.get("access_token")
+    assert token is not None
 
     me_resp = client.get(
         "/api/admin/auth/me",
@@ -322,18 +316,15 @@ def test_admin_me_protected_route(client: ASGITestClient, test_settings: Setting
     assert me_data["role"] == "admin"
     assert me_data["authenticated"] is True
 
-
 def test_admin_logout_revokes_token_persistently(client: ASGITestClient, test_settings: Settings) -> None:
     """Logging out revokes the token so subsequent requests with that token are rejected."""
     # Login
     login_resp = client.post(
         "/api/admin/auth/login",
-        json={
-            "username": test_settings.admin_username,
-            "password": test_settings.admin_password,
-        },
+        json={"username": test_settings.admin_username, "password": test_settings.admin_password},
     )
-    token = login_resp.json()["access_token"]
+    token = login_resp.cookies.get("access_token")
+    assert token is not None
     headers = {"Authorization": f"Bearer {token}"}
 
     # Verify token works before logout
@@ -351,13 +342,12 @@ def test_admin_logout_revokes_token_persistently(client: ASGITestClient, test_se
     assert check_after.json()["error_code"] == "UNAUTHORIZED"
     assert "revoked" in check_after.json()["detail"].lower()
 
-
 def test_student_routes_remain_unauthenticated(client: ASGITestClient) -> None:
     """Student chatbot and colleges APIs remain completely public and functional."""
     # Colleges listing
     colleges_resp = client.get("/api/colleges")
     assert colleges_resp.status_code == 200
-    assert colleges_resp.json()["total_colleges"] == 5
+    assert colleges_resp.json()["total_colleges"] == 15
 
     # Chat query
     chat_resp = client.post(
@@ -366,3 +356,50 @@ def test_student_routes_remain_unauthenticated(client: ASGITestClient) -> None:
     )
     assert chat_resp.status_code == 200
     assert chat_resp.json()["response_type"] == "general"
+
+
+def test_production_cookie_flags_and_cookie_logout(
+    test_settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """When PRODUCTION=true, auth/CSRF cookies use Secure + SameSite=None and cookie logout revokes JWT."""
+    monkeypatch.setenv("PRODUCTION", "true")
+
+    app = create_app(custom_settings=test_settings)
+    with ASGITestClient(app, base_url="https://testserver") as https_client:
+        login_resp = https_client.post(
+            "/api/admin/auth/login",
+            json={"username": test_settings.admin_username, "password": test_settings.admin_password},
+        )
+        assert login_resp.status_code == 200
+
+        set_cookie_headers = login_resp.headers.get_list("set-cookie")
+        access_cookie = next(h for h in set_cookie_headers if h.startswith("access_token="))
+        xsrf_cookie = next(h for h in set_cookie_headers if h.startswith("XSRF-TOKEN="))
+
+        assert "httponly" in access_cookie.lower()
+        assert "secure" in access_cookie.lower()
+        assert "samesite=none" in access_cookie.lower()
+
+        assert "httponly" not in xsrf_cookie.lower()
+        assert "secure" in xsrf_cookie.lower()
+        assert "samesite=none" in xsrf_cookie.lower()
+
+        token = login_resp.cookies.get("access_token")
+        assert token is not None
+
+        # Cookie-based session check works over HTTPS without Authorization header
+        me_resp = https_client.get("/api/admin/auth/me")
+        assert me_resp.status_code == 200
+
+        # Cookie-based logout revokes the cookie token on the server
+        logout_resp = https_client.post("/api/admin/auth/logout")
+        assert logout_resp.status_code == 200
+        assert logout_resp.json()["success"] is True
+
+        revoked_check = https_client.get(
+            "/api/admin/auth/me",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert revoked_check.status_code == 401
+        assert "revoked" in revoked_check.json()["detail"].lower()

@@ -313,6 +313,112 @@ def _rank_faqs_within_slice(question: str, faqs: list[dict[str, Any]]) -> list[d
     return [entry[4] for entry in scored_items]
 
 
+_ACADEMIC_EXCLUDED_RE = re.compile(
+    r"\b(academic\s+schools?|schools?|departments?|programs?|degrees?|courses?|syllabus|curriculum|facult(?:y|ies))\b",
+    re.IGNORECASE,
+)
+_CONTACT_ALIAS_ELIGIBLE_RE = re.compile(
+    r"\b(websites?|domains?|urls?|mandatory\s+disclosure|disclosure|pdfs?|office\s+line|landline|phone|mobile|telephone|helpline|email|recognition|official\s+name|ugc)\b",
+    re.IGNORECASE,
+)
+_WEBSITE_QUERY_RE = re.compile(
+    r"\b(official\s+website|websites?|web\s*sites?|web\s*pages?|homepage|home\s+page|urls?|domains?|mandatory\s+disclosure|disclosure\s+pdf|model\s+disclosure|pdfs?)\b",
+    re.IGNORECASE,
+)
+_WEBSITE_QUESTION_RE = re.compile(
+    r"\b(websites?|domains?|urls?|mandatory\s+disclosure|disclosure|pdfs?)\b",
+    re.IGNORECASE,
+)
+_WEBSITE_FAQ_RE = re.compile(
+    r"\b(websites?|domains?|urls?|mandatory\s+disclosure|disclosure|pdfs?)\b|https?://|\.(?:edu|ac|co)\.in\b",
+    re.IGNORECASE,
+)
+_PHONE_QUERY_RE = re.compile(
+    r"\b(phone|phones|telephone|mobile|mobiles|landline|fax|helpline|office\s+line|office\s+number|call|contact\s+no|contact\s+number|numbers?)\b",
+    re.IGNORECASE,
+)
+_PHONE_FAQ_RE = re.compile(
+    r"\b(phone|phones|telephone|mobile|mobiles|landline|fax|helpline|office\s+line|call|numbers?)\b",
+    re.IGNORECASE,
+)
+_EMAIL_QUERY_RE = re.compile(r"\b(email|emails|e-mail|e-mails|mail)\b", re.IGNORECASE)
+
+
+def is_contact_alias_eligible(item: dict[str, Any]) -> bool:
+    """Allow non-academic general_information FAQs (websites, domains, disclosures, office lines) under contact_info."""
+    question_text = str(item.get("question", ""))
+    if _ACADEMIC_EXCLUDED_RE.search(question_text):
+        return False
+    answer_text = str(item.get("answer", ""))
+    return bool(_CONTACT_ALIAS_ELIGIBLE_RE.search(question_text) or _WEBSITE_FAQ_RE.search(answer_text))
+
+
+def _rank_by_tiers(question: str, tiers: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    ranked: list[dict[str, Any]] = []
+    for tier in tiers:
+        if tier:
+            ranked.extend(_rank_faqs_within_slice(question, tier))
+    return ranked
+
+
+def _rank_contact_faqs(question: str, faqs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Prioritize website/domain/disclosure, phone/office-line, or email FAQs within contact_info."""
+    if len(faqs) <= 1 or not question.strip():
+        return list(faqs)
+
+    is_website = bool(_WEBSITE_QUERY_RE.search(question))
+    is_phone = bool(_PHONE_QUERY_RE.search(question))
+    is_email = bool(_EMAIL_QUERY_RE.search(question))
+
+    if is_website and not is_phone and not is_email:
+        tier1: list[dict[str, Any]] = []
+        tier2: list[dict[str, Any]] = []
+        tier3: list[dict[str, Any]] = []
+        for item in faqs:
+            q_text = str(item.get("question", ""))
+            combined = f"{q_text} {item.get('answer', '')}"
+            if _WEBSITE_QUESTION_RE.search(q_text):
+                tier1.append(item)
+            elif _WEBSITE_FAQ_RE.search(combined):
+                tier2.append(item)
+            else:
+                tier3.append(item)
+        return _rank_by_tiers(question, [tier1, tier2, tier3])
+
+    if is_phone and not is_website:
+        phone_tier: list[dict[str, Any]] = []
+        other_tier: list[dict[str, Any]] = []
+        for item in faqs:
+            if _PHONE_FAQ_RE.search(str(item.get("question", ""))):
+                phone_tier.append(item)
+            else:
+                other_tier.append(item)
+        return _rank_by_tiers(question, [phone_tier, other_tier])
+
+    if is_email and not is_website and not is_phone:
+        email_tier: list[dict[str, Any]] = []
+        other_tier: list[dict[str, Any]] = []
+        for item in faqs:
+            if _EMAIL_QUERY_RE.search(str(item.get("question", ""))):
+                email_tier.append(item)
+            else:
+                other_tier.append(item)
+        return _rank_by_tiers(question, [email_tier, other_tier])
+
+    return _rank_faqs_within_slice(question, faqs)
+
+
+def rank_category_faqs(
+    question: str,
+    category: str,
+    verified_records: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Rank verified FAQs for a category, using topic-aware ordering for contact_info."""
+    if category == "contact_info":
+        return _rank_contact_faqs(question, verified_records)
+    return _rank_faqs_within_slice(question, verified_records)
+
+
 class JsonDataStore:
     """Read-only JSON-backed repository enforcing strict per-college FAQ isolation."""
 
@@ -537,8 +643,18 @@ class JsonDataStore:
             if item.get("verification_status") == "PENDING_VERIFICATION"
         ]
 
+        if category == "contact_info":
+            alias_records = [
+                dict(item)
+                for item in self._faqs_by_college_and_category.get(
+                    (college_id, "general_information"), []
+                )
+                if item.get("verification_status") == "VERIFIED" and is_contact_alias_eligible(item)
+            ]
+            verified_records.extend(alias_records)
+
         if verified_records:
-            ranked = _rank_faqs_within_slice(question, verified_records)
+            ranked = rank_category_faqs(question, category, verified_records)
             return ranked[0], ranked[1:], pending_records
 
         return None, [], pending_records

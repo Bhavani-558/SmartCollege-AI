@@ -21,7 +21,8 @@ def admin_headers(client: ASGITestClient, test_settings: Settings) -> dict[str, 
         },
     )
     assert login_resp.status_code == 200
-    token = login_resp.json()["access_token"]
+    token = login_resp.cookies.get("access_token")
+    assert token is not None
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -109,6 +110,8 @@ def test_feedback_validation(client: ASGITestClient) -> None:
 
 
 def test_admin_feedback_endpoints_require_auth(client: ASGITestClient) -> None:
+    # Ensure no lingering auth cookies from previous tests
+    client._async_client.cookies.clear()
     """Verify all admin feedback endpoints reject unauthenticated requests."""
     assert client.get("/api/admin/feedback").status_code == 401
     assert client.get("/api/admin/feedback/stats").status_code == 401
@@ -248,7 +251,9 @@ def test_feedback_persistence_across_restart(test_settings: Settings) -> None:
             },
         )
         assert login_resp.status_code == 200
-        headers = {"Authorization": f"Bearer {login_resp.json()['access_token']}"}
+        token = login_resp.cookies.get("access_token")
+        assert token is not None
+        headers = {"Authorization": f"Bearer {token}"}
 
         list_resp = c2.get("/api/admin/feedback", headers=headers)
         assert list_resp.status_code == 200

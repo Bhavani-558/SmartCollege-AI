@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from backend.app.utils.admin_auth import clear_revoked_tokens
@@ -28,7 +30,8 @@ def auth_headers(client: ASGITestClient, test_settings: Settings) -> dict[str, s
         },
     )
     assert login_resp.status_code == 200
-    token = login_resp.json()["access_token"]
+    token = login_resp.cookies.get("access_token")
+    assert token is not None
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -91,36 +94,61 @@ def test_invalid_and_revoked_tokens_return_401(client: ASGITestClient, auth_head
 # 2. Dashboard Statistics Tests
 # ============================================================================
 
-def test_admin_dashboard_stats_success(client: ASGITestClient, auth_headers: dict[str, str]) -> None:
+def _load_fixture_counts(test_settings: Settings) -> tuple[int, int, int, int]:
+    """Return (total_colleges, total_faqs, verified_faqs, pending_faqs) from active test dataset."""
+    with test_settings.colleges_path.open("r", encoding="utf-8") as handle:
+        colleges = json.load(handle).get("colleges", [])
+    with test_settings.college_faq_path.open("r", encoding="utf-8") as handle:
+        faqs = json.load(handle).get("faqs", [])
+    valid_cids = {str(c["college_id"]).strip() for c in colleges}
+    scoped_faqs = [f for f in faqs if str(f["college_id"]).strip() in valid_cids]
+    verified = sum(1 for f in scoped_faqs if f.get("verification_status") == "VERIFIED")
+    pending = sum(1 for f in scoped_faqs if f.get("verification_status") == "PENDING_VERIFICATION")
+    return len(colleges), len(scoped_faqs), verified, pending
+
+
+def test_admin_dashboard_stats_success(
+    client: ASGITestClient,
+    auth_headers: dict[str, str],
+    test_settings: Settings,
+) -> None:
     """Protected /api/admin/stats returns aggregate metrics for colleges and FAQs."""
+    total_colleges, total_faqs, verified_faqs, pending_faqs = _load_fixture_counts(test_settings)
+
     resp = client.get("/api/admin/stats", headers=auth_headers)
     assert resp.status_code == 200
     data = resp.json()
 
-    assert data["total_colleges"] == 5
-    assert data["total_faqs"] == 150
-    assert data["verified_faqs"] == 117
-    assert data["pending_faqs"] == 33
-    assert len(data["colleges"]) == 5
+    assert data["total_colleges"] == total_colleges
+    assert data["total_faqs"] == total_faqs
+    assert data["verified_faqs"] == verified_faqs
+    assert data["pending_faqs"] == pending_faqs
+    assert len(data["colleges"]) == total_colleges
 
     # Verify per-college breakdown
     c_ids = {c["college_id"] for c in data["colleges"]}
-    assert c_ids == {"college_001", "college_002", "college_003", "college_004", "college_005"}
+    assert {"college_001", "college_002", "college_003", "college_004", "college_005"}.issubset(c_ids)
 
 
 # ============================================================================
 # 3. FAQ Management Tests
 # ============================================================================
 
-def test_admin_list_faqs_with_filters_and_search(client: ASGITestClient, auth_headers: dict[str, str]) -> None:
+def test_admin_list_faqs_with_filters_and_search(
+    client: ASGITestClient,
+    auth_headers: dict[str, str],
+    test_settings: Settings,
+) -> None:
     """Admin can list FAQs with optional college, verification_status, and search filters."""
+    _, total_faqs, verified_faqs, pending_faqs = _load_fixture_counts(test_settings)
+
     # 1. All FAQs
     all_resp = client.get("/api/admin/faqs", headers=auth_headers)
     assert all_resp.status_code == 200
     all_data = all_resp.json()
-    assert all_data["total_records"] == 150
-    assert all_data["verified_count"] == 117
-    assert all_data["pending_count"] == 33
+    assert all_data["total_records"] == total_faqs
+    assert all_data["verified_count"] == verified_faqs
+    assert all_data["pending_count"] == pending_faqs
 
     # 2. Filter by college
     c1_resp = client.get("/api/admin/faqs?college_id=college_001", headers=auth_headers)
@@ -133,13 +161,13 @@ def test_admin_list_faqs_with_filters_and_search(client: ASGITestClient, auth_he
     v_resp = client.get("/api/admin/faqs?verification_status=VERIFIED", headers=auth_headers)
     assert v_resp.status_code == 200
     v_data = v_resp.json()
-    assert v_data["total_records"] == 117
+    assert v_data["total_records"] == verified_faqs
     assert all(f["verification_status"] == "VERIFIED" for f in v_data["faqs"])
 
     p_resp = client.get("/api/admin/faqs?verification_status=PENDING_VERIFICATION", headers=auth_headers)
     assert p_resp.status_code == 200
     p_data = p_resp.json()
-    assert p_data["total_records"] == 33
+    assert p_data["total_records"] == pending_faqs
     assert all(f["verification_status"] == "PENDING_VERIFICATION" for f in p_data["faqs"])
 
     # 4. Search query
@@ -341,7 +369,7 @@ def test_admin_colleges_crud_and_deletion_protection(client: ASGITestClient, aut
     assert del_c1.json()["error_code"] == "COLLEGE_HAS_FAQS"
 
     # 4. Create new college
-    new_cid = "college_006"
+    new_cid = "college_test_001"
     create_col = client.post(
         "/api/admin/colleges",
         headers=auth_headers,
@@ -401,7 +429,7 @@ def test_student_apis_remain_unaffected(client: ASGITestClient) -> None:
     # Colleges listing
     col_resp = client.get("/api/colleges")
     assert col_resp.status_code == 200
-    assert col_resp.json()["total_colleges"] == 5
+    assert col_resp.json()["total_colleges"] == 15
 
     # Chat query
     chat_resp = client.post(

@@ -369,3 +369,224 @@ def test_college_specific_queries_stay_isolated_and_preserve_pending(
     assert p_data["intent"] == "mess_and_bus_timetable"
     assert p_data["college_id"] == "college_001"
     assert p_data["response_type"] == "pending_verification"
+
+
+def test_verified_faqs_missing_last_verified_handled_safely(client: ASGITestClient) -> None:
+    """VERIFIED FAQs return 200 with expected last_verified dates while preserving pending guards and isolation."""
+    # 1. VERIFIED FAQ with last_verified (college_006, college_location) returns 200 and "2026-12-06"
+    c6_resp = client.post(
+        "/api/chat",
+        json={"question": "Where is the college campus located?", "college_id": "college_006"},
+    )
+    assert c6_resp.status_code == 200
+    c6_data = c6_resp.json()
+    assert c6_data["intent"] == "college_location"
+    assert c6_data["response_type"] == "verified_faq"
+    assert c6_data["verification_status"] == "VERIFIED"
+    assert c6_data["college_id"] == "college_006"
+    assert c6_data["last_verified"] == "2026-12-06"
+    assert "aliet.ac.in" in (c6_data["source"] or "")
+    assert "Vijayawada" in c6_data["answer"]
+    assert "pscmr.ac.in" not in (c6_data["source"] or "")
+
+    # 2. Another college with last_verified (college_008, contact_info) stays strictly isolated
+    c8_resp = client.post(
+        "/api/chat",
+        json={"question": "What is the contact phone number and email?", "college_id": "college_008"},
+    )
+    assert c8_resp.status_code == 200
+    c8_data = c8_resp.json()
+    assert c8_data["intent"] == "contact_info"
+    assert c8_data["response_type"] == "verified_faq"
+    assert c8_data["verification_status"] == "VERIFIED"
+    assert c8_data["college_id"] == "college_008"
+    assert c8_data["last_verified"] == "2026-12-06"
+    assert "pscmr.ac.in" in (c8_data["source"] or "")
+    assert all(item["college_id"] == "college_008" for item in c8_data["related_verified_faqs"])
+
+    # 3. Existing verification dates remain preserved when present (e.g., college_001)
+    c1_resp = client.post(
+        "/api/chat",
+        json={"question": "Where is the college campus located?", "college_id": "college_001"},
+    )
+    assert c1_resp.status_code == 200
+    c1_data = c1_resp.json()
+    assert c1_data["response_type"] == "verified_faq"
+    assert c1_data["verification_status"] == "VERIFIED"
+    assert c1_data["college_id"] == "college_001"
+    assert isinstance(c1_data["last_verified"], str)
+    assert c1_data["last_verified"].startswith("2026-")
+
+    # 4. PENDING_VERIFICATION categories remain protected for both college_006 and college_001
+    c6_pending = client.post(
+        "/api/chat",
+        json={"question": "What are the tuition fees for BTech?", "college_id": "college_006"},
+    )
+    assert c6_pending.status_code == 200
+    c6_p_data = c6_pending.json()
+    assert c6_p_data["college_id"] == "college_006"
+    assert c6_p_data["response_type"] == "pending_verification"
+    assert c6_p_data["verification_status"] == "PENDING_VERIFICATION"
+
+    c1_pending = client.post(
+        "/api/chat",
+        json={"question": "What are the tuition fees for BTech?", "college_id": "college_001"},
+    )
+    assert c1_pending.status_code == 200
+    c1_p_data = c1_pending.json()
+    assert c1_p_data["college_id"] == "college_001"
+    assert c1_p_data["response_type"] == "pending_verification"
+    assert c1_p_data["verification_status"] == "PENDING_VERIFICATION"
+
+
+def test_general_information_website_domain_disclosure_and_office_line_queries(
+    client: ASGITestClient,
+) -> None:
+    """Website, domain, disclosure PDF, and office-line queries resolve VERIFIED FAQs via contact_info."""
+    cases = [
+        (
+            "college_011",
+            "What is the official website of MVR College?",
+            "MVRCOE domain?",
+            "mvrcoe.edu.in",
+            None,
+        ),
+        (
+            "college_011",
+            "MVRCOE domain?",
+            "MVRCOE domain?",
+            "mvrcoe.edu.in",
+            None,
+        ),
+        (
+            "college_006",
+            "What is the official website of ALIET?",
+            "Official website of ALIET?",
+            "https://aliet.ac.in/",
+            "2026-12-06",
+        ),
+        (
+            "college_001",
+            "What is the official website of NRI University?",
+            "What are the official websites of NRI University?",
+            "nriuniversity.in",
+            "2026-11-11",
+        ),
+        (
+            "college_012",
+            "Mandatory disclosure PDF?",
+            "Mandatory disclosure PDF?",
+            "ModelDisclosure1.pdf",
+            None,
+        ),
+        (
+            "college_008",
+            "Office line?",
+            "Office line?",
+            "8885219222",
+            "2026-12-06",
+        ),
+    ]
+
+    for college_id, question, expected_matched_q, expected_snippet, expected_lv in cases:
+        resp = client.post(
+            "/api/chat",
+            json={"question": question, "college_id": college_id},
+        )
+        assert resp.status_code == 200, f"Failed for {college_id} {question!r}: {resp.text}"
+        data = resp.json()
+        assert data["intent"] == "contact_info"
+        assert data["is_unknown"] is False
+        assert data["college_specific"] is True
+        assert data["response_type"] == "verified_faq"
+        assert data["verification_status"] == "VERIFIED"
+        assert data["college_id"] == college_id
+        assert data["matched_question"] == expected_matched_q
+        assert expected_snippet in data["answer"]
+        assert data["last_verified"] == expected_lv
+        assert all(item["college_id"] == college_id for item in data["related_verified_faqs"])
+
+
+def test_contact_subtopics_academic_exclusion_and_fallback_safeguards(
+    client: ASGITestClient,
+) -> None:
+    """Phone/email priority, academic-school exclusion, missing college_id, pending, and OOD guards hold."""
+    # 1. Phone queries continue prioritizing phone FAQs over domain FAQs
+    phone_resp = client.post(
+        "/api/chat",
+        json={"question": "What is the contact phone number?", "college_id": "college_011"},
+    )
+    assert phone_resp.status_code == 200
+    assert phone_resp.json()["matched_question"] == "Campus phone numbers?"
+
+    # 2. Email queries continue prioritizing email FAQs
+    email_resp = client.post(
+        "/api/chat",
+        json={
+            "question": "What are the official email addresses for NRI University?",
+            "college_id": "college_001",
+        },
+    )
+    assert email_resp.status_code == 200
+    email_data = email_resp.json()
+    assert email_data["matched_question"] == "What are the official email addresses for NRI University?"
+
+    # 3. Academic-schools FAQ in college_001 is excluded from contact_info lookup and fallback
+    for q in (
+        "What is the official website of NRI University?",
+        "What are the general contact phone numbers for NRI University?",
+        "What are the official email addresses for NRI University?",
+    ):
+        c1_contact = client.post("/api/chat", json={"question": q, "college_id": "college_001"}).json()
+        assert c1_contact["matched_question"] != "Which academic schools are part of NRI University?"
+        assert all(
+            item["question"] != "Which academic schools are part of NRI University?"
+            for item in c1_contact["related_verified_faqs"]
+        )
+
+    academic_resp = client.post(
+        "/api/chat",
+        json={"question": "Which academic schools are part of NRI University?", "college_id": "college_001"},
+    )
+    assert academic_resp.status_code == 200
+    assert academic_resp.json()["intent"] != "contact_info"
+    assert academic_resp.json()["response_type"] == "unknown"
+
+    # 4. Website fallback still requires college_id
+    missing_cid = client.post(
+        "/api/chat",
+        json={"question": "What is the official website?", "college_id": None},
+    )
+    assert missing_cid.status_code == 400
+    assert missing_cid.json()["error_code"] == "MISSING_COLLEGE_ID"
+
+    # 5. Out-of-domain / gibberish queries remain unknown
+    for ood in (
+        "What is the weather in Hyderabad today?",
+        "Tell me a funny joke about cats",
+        "asdfghjkl qwerty",
+        "This question is out of domain",
+    ):
+        ood_resp = client.post(
+            "/api/chat",
+            json={"question": ood, "college_id": "college_011"},
+        )
+        assert ood_resp.status_code == 200
+        ood_data = ood_resp.json()
+        assert ood_data["response_type"] == "unknown"
+        assert ood_data["is_unknown"] is True
+
+    # 6. PENDING_VERIFICATION safeguards remain intact on college_011
+    for pending_q in (
+        "How can I apply for admission?",
+        "What courses are offered?",
+        "What are the tuition fees?",
+    ):
+        p_resp = client.post(
+            "/api/chat",
+            json={"question": pending_q, "college_id": "college_011"},
+        )
+        assert p_resp.status_code == 200
+        p_data = p_resp.json()
+        assert p_data["response_type"] == "pending_verification"
+        assert p_data["verification_status"] == "PENDING_VERIFICATION"

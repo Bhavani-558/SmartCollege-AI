@@ -19,7 +19,8 @@ from backend.app.services.data_store import (
     IntentDataError,
     IntentMetadata,
     InvalidCollegeError,
-    _rank_faqs_within_slice,
+    is_contact_alias_eligible,
+    rank_category_faqs,
 )
 from backend.app.utils.database import CollegeFAQORM, CollegeORM, create_postgres_engine, init_postgres_schema
 
@@ -126,7 +127,7 @@ class PostgresDataStore:
                         question=faq["question"],
                         answer=faq["answer"],
                         source=faq["source"],
-                        last_verified=faq["last_verified"],
+                        last_verified=faq.get("last_verified") or "PENDING_VERIFICATION",
                         verification_status=faq["verification_status"],
                     )
                 )
@@ -260,8 +261,19 @@ class PostgresDataStore:
         pending_records = [
             item for item in records if item.get("verification_status") == "PENDING_VERIFICATION"
         ]
+        if category == "contact_info":
+            alias_records = [
+                item
+                for item in self.get_college_faqs(
+                    college_id=college_id,
+                    category="general_information",
+                )
+                if item.get("verification_status") == "VERIFIED" and is_contact_alias_eligible(item)
+            ]
+            verified_records.extend(alias_records)
+
         if verified_records:
-            ranked = _rank_faqs_within_slice(question, verified_records)
+            ranked = rank_category_faqs(question, category, verified_records)
             return ranked[0], ranked[1:], pending_records
         return None, [], pending_records
 

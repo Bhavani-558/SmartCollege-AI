@@ -825,6 +825,382 @@
         "student_committees",
         "anti_ragging"
       ]
+    },
+    {
+      "college_id": "college_006",
+      "college_name": "Andhra Loyola Institute of Engineering and Technology",
+      "official_name": "Andhra Loyola Institute of Engineering & Technology (ALIET)",
+      "short_code": "ALIET",
+      "location": "Vijayawada, Andhra Pradesh",
+      "logo_url": "/logos/college_006.png",
+      "profile_status": "VERIFIED",
+      "official_sources": [
+        "https://aliet.ac.in/",
+        "https://aliet.ac.in/contact"
+      ],
+      "verified_fields": {
+        "official_name": "Andhra Loyola Institute of Engineering & Technology (ALIET)",
+        "canonical_domain": "aliet.ac.in",
+        "website_url": "https://aliet.ac.in/",
+        "campus_address": "Polytechnic Post Office (ITI Road, ALC Campus), Vijayawada \u2013 520008, Andhra Pradesh, India",
+        "pin_code": "520008",
+        "phone_numbers": {
+          "office": "0866-2498978",
+          "director": "0866-2476161"
+        },
+        "email": "info@aliet.ac.in"
+      },
+      "source_urls": {
+        "official_name": "https://aliet.ac.in/",
+        "canonical_domain": "https://aliet.ac.in/",
+        "website_url": "https://aliet.ac.in/",
+        "campus_address": "https://aliet.ac.in/contact",
+        "pin_code": "https://aliet.ac.in/contact",
+        "phone_numbers.office": "https://aliet.ac.in/contact",
+        "phone_numbers.director": "https://aliet.ac.in/contact",
+        "email": "https://aliet.ac.in/contact"
+      }
+    },
+    {
+      "college_id": "college_007",
+      "college_name": "SRK Institute of Technology",
+      "official_name": "SRK Institute of Technology (SRKIT)",
+      "short_code": "SRKIT",
+      "location": "Vijayawada, Andhra Pradesh",
+      "logo_url": "/logos/college_007.png",
+      "profile_status": "VERIFIED",
+      "official_sources": [
+        "https://srkit.edu.in/",
+        "https://srkit.edu.in/contact-us"
+      ],
+      "verified_fields": {
+        "official_name": "SRK Institute of Technology (SRKIT)",
+        "canonical_domain": "srkit.edu.in",
+        "website_url": "https://srkit.edu.in/",
+        "campus_address": "NH 5 (National Highway 16), Opposite Pratap Industries, Enikepadu, Vijayawada \u2013 521108, Andhra Pradesh, India",
+        "pin_code": "521108",
+        "phone_numbers": {
+          "office": "0866-2843839",
+          "admissions": [
+            "+91 8374956444",
+            "+91 9966469555"
+          ]
+        },
+        "email": "srktech@gmail.com"
+      },
+      "source_urls": {
+        "official_name": "https://srkit.edu.in/",
+        "canonical_domain": "https://srkit.edu.in/",
+        "website_url": "https://srkit.edu.in/",
+        "campus_address": "https://srkit.edu.in/contact-us",
+        "pin_code": "https://srkit.edu.in/contact-us",
+        "phone_numbers.office": "https://srkit.edu.in/contact-us",
+        "phone_numbers.admissions": "https://srkit.edu.in/contact-us",
+        "email": "https://srkit.edu.in/contact-us"
+      }
+    },
+    {
+      "college_id": "college_008",
+      "college_name": "Potti Sriramulu Chalavadi Mallikarjuna Rao College of Engineering and Technology",
+      "official_name": "PSCMR College of Engineering & Technology",
+      "short_code": "PSCMR",
+      "location": "Vijayawada, Andhra Pradesh",
+      "logo_url": "/logos/college_008.png",
+      "profile_status": "VERIFIED",
+      "official_sources": [
+        "https://pscmr.ac.in/",
+        "https://pscmr.ac.in/PSCMR/contact-us.php"
+      ],
+      "verified_fields": {
+        "official_name": "PSCMR College of Engineering & Technology",
+        "canonical_domain": "pscmr.ac.in",
+        "website_url": "https://pscmr.ac.in/",
+        "campus_address": "7-3-6/1, Raghavareddy Street, Kothapeta, Vijayawada-520001, Andhra Pradesh, India",
+        "pin_code": "520001",
+        "phone_numbers": {
+          "general": "9121214616",
+          "admissions": "9491867538",
+          "office": "8885219222"
+        },
+        "email": "info@pscmr.ac.in"
+      },
+      "source_urls": {
+        "official_name": "https://pscmr.ac.in/",
+        "canonical_domain": "https://pscmr.ac.in/",
+        "website_url": "https://pscmr.ac.in/",
+        "campus_address": "https://pscmr.ac.in/PSCMR/contact-us.php",
+        "pin_code": "https://pscmr.ac.in/PSCMR/contact-us.php",
+        "phone_numbers.general": "https://pscmr.ac.in/PSCMR/contact-us.php",
+        "phone_numbers.admissions": "https://pscmr.ac.in/PSCMR/contact-us.php",
+        "phone_numbers.office": "https://pscmr.ac.in/PSCMR/contact-us.php",
+        "email": "https://pscmr.ac.in/PSCMR/contact-us.php"
+      }
+    },
+    {
+      "college_id": "college_009",
+      "college_name": "Dhanekula Institute of Engineering and Technology",
+      "official_name": "Dhanekula Institute of Engineering & Technology (DIET)",
+      "short_code": "DIET",
+      "location": "Vijayawada, Andhra Pradesh",
+      "logo_url": "/logos/college_009.png",
+      "profile_status": "VERIFIED",
+      "official_sources": [
+        "https://diet.ac.in/",
+        "https://diet.ac.in/contact-us"
+      ],
+      "verified_fields": {
+        "official_name": "Dhanekula Institute of Engineering & Technology (DIET)",
+        "canonical_domain": "diet.ac.in",
+        "website_url": "https://diet.ac.in/",
+        "campus_address": "Ganguru, Penamaluru Mandal, Vijayawada-521139, Andhra Pradesh, India",
+        "pin_code": "521139",
+        "phone_numbers": {
+          "general": "0866-2863311",
+          "admissions": "0866-2863333",
+          "office": "0866-2863355"
+        },
+        "email": "info@diet.ac.in"
+      },
+      "source_urls": {
+        "official_name": "https://diet.ac.in/",
+        "canonical_domain": "https://diet.ac.in/",
+        "website_url": "https://diet.ac.in/",
+        "campus_address": "https://diet.ac.in/contact-us",
+        "pin_code": "https://diet.ac.in/contact-us",
+        "phone_numbers.general": "https://diet.ac.in/contact-us",
+        "phone_numbers.admissions": "https://diet.ac.in/contact-us",
+        "phone_numbers.office": "https://diet.ac.in/contact-us",
+        "email": "https://diet.ac.in/contact-us"
+      }
+    },
+    {
+      "college_id": "college_010",
+      "college_name": "Vikas College of Engineering and Technology",
+      "official_name": "Vikas College of Engineering & Technology",
+      "short_code": "VIKAS",
+      "location": "Vijayawada, Andhra Pradesh",
+      "logo_url": "/logos/college_010.png",
+      "profile_status": "VERIFIED",
+      "official_sources": [
+        "https://vicas.co.in/",
+        "https://vicas.co.in/contact"
+      ],
+      "verified_fields": {
+        "official_name": "Vikas College of Engineering & Technology",
+        "canonical_domain": "vicas.co.in",
+        "website_url": "https://vicas.co.in/",
+        "campus_address": "Mahatma Gandhi Road, Vijayawada-520001, Andhra Pradesh, India",
+        "pin_code": "520001",
+        "phone_numbers": {
+          "office": "0866-2488445",
+          "admissions": "0866-2488422"
+        },
+        "email": "info@vicas.co.in"
+      },
+      "source_urls": {
+        "official_name": "https://vicas.co.in/",
+        "canonical_domain": "https://vicas.co.in/",
+        "website_url": "https://vicas.co.in/",
+        "campus_address": "https://vicas.co.in/contact",
+        "pin_code": "https://vicas.co.in/contact",
+        "phone_numbers.office": "https://vicas.co.in/contact",
+        "phone_numbers.admissions": "https://vicas.co.in/contact",
+        "email": "https://vicas.co.in/contact"
+      }
+    },
+    {
+      "college_id": "college_011",
+      "college_name": "MVR College of Engineering",
+      "official_name": "MVR College of Engineering (MVRCOE)",
+      "short_code": "MVRCOE",
+      "location": "Vijayawada, Andhra Pradesh",
+      "logo_url": "/logos/college_011.png",
+      "profile_status": "VERIFIED",
+      "official_sources": [
+        "https://mvrcoe.edu.in/",
+        "https://mvrcoe.edu.in/contact",
+        "https://mvrcoe.edu.in/pdfs/ModelDisclosure2025.pdf"
+      ],
+      "verified_fields": {
+        "official_name": "MVR College of Engineering (MVRCOE)",
+        "canonical_domain": "mvrcoe.edu.in",
+        "website_url": "https://mvrcoe.edu.in/",
+        "campus_address": "MVR College Campus, Kothapalli (Village), Vijayawada\u2011521180, NTR District, Andhra Pradesh, India",
+        "pin_code": "521180",
+        "phone_numbers": {
+          "campus": [
+            "8498017777",
+            "8498037777",
+            "9848056570",
+            "8096907614",
+            "9948585661"
+          ],
+          "city_center": [
+            "9868912544",
+            "8464887777",
+            "0866-25577222"
+          ]
+        },
+        "email": "info@mvrcoe.edu.in"
+      },
+      "source_urls": {
+        "official_name": "https://mvrcoe.edu.in/",
+        "canonical_domain": "https://mvrcoe.edu.in/",
+        "website_url": "https://mvrcoe.edu.in/",
+        "campus_address": "https://mvrcoe.edu.in/contact",
+        "pin_code": "https://mvrcoe.edu.in/contact",
+        "phone_numbers.campus": "https://mvrcoe.edu.in/pdfs/ModelDisclosure2025.pdf",
+        "phone_numbers.city_center": "https://mvrcoe.edu.in/pdfs/ModelDisclosure2025.pdf",
+        "email": "https://mvrcoe.edu.in/contact"
+      }
+    },
+    {
+      "college_id": "college_012",
+      "college_name": "VITW College of Engineering and Technology",
+      "official_name": "VITW College of Engineering & Technology",
+      "short_code": "VITW",
+      "location": "Vijayawada, Andhra Pradesh",
+      "logo_url": "/logos/college_012.png",
+      "profile_status": "VERIFIED",
+      "official_sources": [
+        "https://vitw.edu.in/",
+        "https://vitw.edu.in/pdfs/ModelDisclosure1.pdf"
+      ],
+      "verified_fields": {
+        "official_name": "VITW College of Engineering & Technology",
+        "canonical_domain": "vitw.edu.in",
+        "website_url": "https://vitw.edu.in/",
+        "campus_address": "VITW Campus, ITI Road, Vijayawada\u2011520008, Andhra Pradesh, India",
+        "pin_code": "520008",
+        "phone_numbers": {
+          "mobile": [
+            "+91 8008519444",
+            "+91 7674097333"
+          ],
+          "landline_fax": [
+            "0866-2844444",
+            "0866-2844999"
+          ]
+        },
+        "email": "contact@vitw.edu.in"
+      },
+      "source_urls": {
+        "official_name": "https://vitw.edu.in/",
+        "canonical_domain": "https://vitw.edu.in/",
+        "website_url": "https://vitw.edu.in/",
+        "campus_address": "https://vitw.edu.in/",
+        "pin_code": "https://vitw.edu.in/",
+        "phone_numbers.mobile": "https://vitw.edu.in/pdfs/ModelDisclosure1.pdf",
+        "phone_numbers.landline_fax": "https://vitw.edu.in/pdfs/ModelDisclosure1.pdf",
+        "email": "https://vitw.edu.in/"
+      }
+    },
+    {
+      "college_id": "college_013",
+      "college_name": "RK College of Engineering",
+      "official_name": "Rukmini College of Engineering (RKCE)",
+      "short_code": "RKCE",
+      "location": "Vijayawada, Andhra Pradesh",
+      "logo_url": "/logos/college_013.png",
+      "profile_status": "VERIFIED",
+      "official_sources": [
+        "https://rkceacademy.ac.in/",
+        "https://rkceacademy.ac.in/contact-us"
+      ],
+      "verified_fields": {
+        "official_name": "Rukmini College of Engineering (RKCE)",
+        "canonical_domain": "rkceacademy.ac.in",
+        "website_url": "https://rkceacademy.ac.in/",
+        "campus_address": "Kethanakonda (V), Ibrahimpatnam (M), Vijayawada\u2011521456, Andhra Pradesh, India",
+        "pin_code": "521456",
+        "phone_numbers": {
+          "office": "0866-2467774",
+          "admissions": "0866-2467712"
+        },
+        "email": "info@rkceacademy.ac.in"
+      },
+      "source_urls": {
+        "official_name": "https://rkceacademy.ac.in/",
+        "canonical_domain": "https://rkceacademy.ac.in/",
+        "website_url": "https://rkceacademy.ac.in/",
+        "campus_address": "https://rkceacademy.ac.in/contact-us",
+        "pin_code": "https://rkceacademy.ac.in/contact-us",
+        "phone_numbers.office": "https://rkceacademy.ac.in/contact-us",
+        "phone_numbers.admissions": "https://rkceacademy.ac.in/contact-us",
+        "email": "https://rkceacademy.ac.in/contact-us"
+      }
+    },
+    {
+      "college_id": "college_014",
+      "college_name": "PPDV College of Engineering and Technology",
+      "official_name": "PPDV College of Engineering & Technology",
+      "short_code": "PPDV",
+      "location": "Vijayawada, Andhra Pradesh",
+      "logo_url": "/logos/college_014.png",
+      "profile_status": "VERIFIED",
+      "official_sources": [
+        "https://ppdv.ac.in/",
+        "https://ppdv.ac.in/contact"
+      ],
+      "verified_fields": {
+        "official_name": "PPDV College of Engineering & Technology",
+        "canonical_domain": "ppdv.ac.in",
+        "website_url": "https://ppdv.ac.in/",
+        "campus_address": "Surampalli (V), Gannavaram (M), Krishna District, Vijayawada \u2013 (PIN omitted \u2013 no official source)",
+        "pin_code": "PENDING_VERIFICATION",
+        "phone_numbers": {
+          "office": "0866-2853566",
+          "mobile": [
+            "9951766694",
+            "9985697444"
+          ]
+        },
+        "email": "info@ppdv.ac.in"
+      },
+      "source_urls": {
+        "official_name": "https://ppdv.ac.in/",
+        "canonical_domain": "https://ppdv.ac.in/",
+        "website_url": "https://ppdv.ac.in/",
+        "campus_address": "https://ppdv.ac.in/contact",
+        "phone_numbers.office": "https://ppdv.ac.in/contact",
+        "phone_numbers.mobile": "https://ppdv.ac.in/contact",
+        "email": "https://ppdv.ac.in/contact"
+      }
+    },
+    {
+      "college_id": "college_015",
+      "college_name": "Usha Rama College of Engineering and Technology",
+      "official_name": "Usha Rama College of Engineering & Technology (URCET)",
+      "short_code": "URCET",
+      "location": "Vijayawada, Andhra Pradesh",
+      "logo_url": "/logos/college_015.png",
+      "profile_status": "VERIFIED",
+      "official_sources": [
+        "https://urcet.edu.in/",
+        "https://urcet.edu.in/contact"
+      ],
+      "verified_fields": {
+        "official_name": "Usha Rama College of Engineering & Technology (URCET)",
+        "canonical_domain": "urcet.edu.in",
+        "website_url": "https://urcet.edu.in/",
+        "campus_address": "Usha Rama College Campus, Nannipudi Road, Vijayawada\u2011521131, Andhra Pradesh, India",
+        "pin_code": "521131",
+        "phone_numbers": {
+          "office": "0866-2883300",
+          "admissions": "+91 9985697444"
+        },
+        "email": "info@urcet.edu.in"
+      },
+      "source_urls": {
+        "official_name": "https://urcet.edu.in/",
+        "canonical_domain": "https://urcet.edu.in/",
+        "website_url": "https://urcet.edu.in/",
+        "campus_address": "https://urcet.edu.in/contact",
+        "pin_code": "https://urcet.edu.in/contact",
+        "phone_numbers.office": "https://urcet.edu.in/contact",
+        "phone_numbers.admissions": "https://urcet.edu.in/contact",
+        "email": "https://urcet.edu.in/contact"
+      }
     }
   ]
 }

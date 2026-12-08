@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 from typing import Any
 
 from backend.app.services.data_store import (
@@ -13,6 +14,7 @@ from backend.app.services.data_store import (
 )
 from backend.app.services.intent_classifier import (
     DEFAULT_CONFIDENCE_THRESHOLD,
+    normalize_query,
     predict_intent,
 )
 from backend.app.utils.schemas import (
@@ -43,6 +45,16 @@ from backend.app.utils.schemas import (
 )
 
 
+_FALLBACK_EXCLUDE_RE = re.compile(
+    r"\b(out\s+of\s+domain|academic\s+schools?|schools?|courses?|syllabus|admissions?|fees?|tuition|hostel|placements?|weather|joke)\b",
+    re.IGNORECASE,
+)
+_FALLBACK_CONTACT_RE = re.compile(
+    r"\b(official\s+website|websites?|web\s*sites?|web\s*pages?|homepage|home\s+page|url|official\s+domain|college\s+domain|domain(?:\s+name)?|mandatory\s+disclosure|disclosure\s+pdf|model\s+disclosure|office\s+line|office\s+number|office\s+phone|landline)\b",
+    re.IGNORECASE,
+)
+
+
 class ChatbotService:
     """Orchestrates intent prediction, college scoping, and verified FAQ responses."""
 
@@ -67,6 +79,16 @@ class ChatbotService:
         self.app_version = app_version
         self.active_faq_backend = active_faq_backend
         self.postgres_configured = postgres_configured
+
+    @staticmethod
+    def _resolve_unknown_contact_fallback(question: str) -> str | None:
+        """Route narrow website/domain/disclosure/office-line queries classified as unknown to contact_info."""
+        normalized = normalize_query(question)
+        if not normalized or _FALLBACK_EXCLUDE_RE.search(normalized):
+            return None
+        if _FALLBACK_CONTACT_RE.search(normalized):
+            return "contact_info"
+        return None
 
     @staticmethod
     def _normalize_optional_id(college_id: str | None) -> str | None:
@@ -188,7 +210,12 @@ class ChatbotService:
             CandidateIntent(**candidate) for candidate in prediction.get("top_candidates", [])
         ]
 
-        if prediction["is_unknown"]:
+        fallback_intent = (
+            self._resolve_unknown_contact_fallback(cleaned_question)
+            if prediction["is_unknown"]
+            else None
+        )
+        if prediction["is_unknown"] and fallback_intent is None:
             return self._build_unknown_response(
                 question=cleaned_question,
                 prediction=prediction,
@@ -196,7 +223,7 @@ class ChatbotService:
                 college_summary=college_summary,
             )
 
-        predicted_intent = str(prediction["intent"])
+        predicted_intent = fallback_intent or str(prediction["intent"])
         intent_meta = self.data_store.get_intent_metadata(predicted_intent)
         if intent_meta is None:
             raise IntentDataError(
@@ -248,7 +275,7 @@ class ChatbotService:
                 answer=best_verified["answer"],
                 matched_question=best_verified["question"],
                 source=best_verified["source"],
-                last_verified=best_verified["last_verified"],
+                last_verified=best_verified.get("last_verified"),
                 related_verified_faqs=related_items,
                 top_candidates=top_candidates,
             )

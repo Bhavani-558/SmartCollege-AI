@@ -4,10 +4,16 @@ import { Box, CircularProgress, Typography } from "@mui/material";
 import { useAdminAuth } from "../../contexts/AdminAuthContext";
 
 export const AdminProtectedRoute: React.FC = () => {
-  const { isAuthenticated, isLoading } = useAdminAuth();
+  const { isAuthenticated, isLoading, sessionChecked, checkSession } = useAdminAuth();
   const location = useLocation();
 
-  if (isLoading) {
+  React.useEffect(() => {
+    if (!sessionChecked && !isAuthenticated) {
+      void checkSession();
+    }
+  }, [sessionChecked, isAuthenticated, checkSession]);
+
+  if (!sessionChecked || isLoading) {
     return (
       <Box
         sx={{
