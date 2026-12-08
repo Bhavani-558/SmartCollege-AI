@@ -58,6 +58,9 @@ class ASGITestClient:
     def delete(self, url: str, **kwargs) -> httpx.Response:
         return self._runner.run(self._async_client.delete(url, **kwargs))
 
+    def options(self, url: str, **kwargs) -> httpx.Response:
+        return self._runner.run(self._async_client.options(url, **kwargs))
+
 
 @pytest.fixture(scope="session")
 def test_settings(tmp_path_factory) -> Settings:
