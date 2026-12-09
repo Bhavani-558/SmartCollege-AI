@@ -13,8 +13,7 @@ Deployed on Render via a single root Blueprint ([`render.yaml`](render.yaml)):
 - **Interactive Swagger API Docs:** https://smartcollege-ai-backend.onrender.com/docs
 - **Health Check Endpoint:** https://smartcollege-ai-backend.onrender.com/health
 
-> [!NOTE]
-> Free-tier Render services spin down after inactivity, so the first request after idle may take ~30–60 seconds to wake.
+> 
 
 ---
 
